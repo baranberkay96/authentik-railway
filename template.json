@@ -1,0 +1,419 @@
+{
+  "name": "authentik 2026.8 Identity Provider and SSO (Postgres)",
+  "description": "SSO with OIDC, SAML, LDAP and SCIM; admin preset, server plus worker.",
+  "category": "Authentication",
+  "tags": [
+    "authentik",
+    "sso",
+    "identity-provider",
+    "oidc",
+    "saml",
+    "oauth2",
+    "ldap",
+    "mfa",
+    "auth"
+  ],
+  "image": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/authentik.svg",
+  "upstream": {
+    "authentik": "ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7 (version/2026.8.7, released 2026-11-25)",
+    "postgres": "ghcr.io/railwayapp-templates/postgres-ssl:18.6",
+    "checked": "2026-11-30"
+  },
+  "services": {
+    "authentik": {
+      "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/authentik.svg",
+      "source": {
+        "image": "ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7"
+      },
+      "startCommand": "/bin/bash -c 'P=\"${AUTHENTIK_BOOTSTRAP_PASSWORD:-}\"; if [ ${#P} -lt 12 ] || [ ${#P} -gt 128 ]; then echo \"ak-start: WARNING AUTHENTIK_BOOTSTRAP_PASSWORD must be 12-128 characters (got ${#P}). akadmin gets a password derived from AUTHENTIK_SECRET_KEY instead, so the setup flow is never open. Fix: set a real password and redeploy both services, or reset it with: ak create_recovery_key 1 akadmin\"; export AUTHENTIK_BOOTSTRAP_PASSWORD=\"$(printf %s \"${AUTHENTIK_SECRET_KEY:-}-bootstrap\" | sha256sum | cut -c1-40)\"; fi; unset P; case \"${PORT:-}\" in \"\"|*[!0-9]*) export PORT=9000 ;; esac; export AUTHENTIK_LISTEN__HTTP=\"[::]:${PORT}\"; echo \"ak-start: server on [::]:${PORT}\"; exec dumb-init -- ak server' ak-server",
+      "healthcheckPath": "/-/health/ready/",
+      "healthcheckTimeout": 900,
+      "restartPolicyType": "ALWAYS",
+      "publicDomain": true,
+      "targetPort": 9000,
+      "tcpProxy": null,
+      "variables": {
+        "PORT": {
+          "defaultValue": "9000",
+          "description": "HTTP port (also the healthcheck port).",
+          "required": false
+        },
+        "AUTHENTIK_SECRET_KEY": {
+          "defaultValue": "${{secret(60)}}",
+          "description": "Cookie/token signing key shared with the worker (generated). Never change it after the first start.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_PASSWORD": {
+          "defaultValue": "${{secret(24)}}",
+          "description": "akadmin password, 12-128 characters (generated). Applied on the first start only; change it later in the admin UI.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_EMAIL": {
+          "defaultValue": "admin@example.com",
+          "description": "akadmin e-mail, applied on the first start only.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_TOKEN": {
+          "defaultValue": "${{secret(60)}}",
+          "description": "akadmin API token created on the first start (generated); use it as a Bearer token for automation.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__HOST": {
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Postgres host (private network).",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__PORT": {
+          "defaultValue": "5432",
+          "description": "Postgres port.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__NAME": {
+          "defaultValue": "${{Postgres.PGDATABASE}}",
+          "description": "Postgres database.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__USER": {
+          "defaultValue": "${{Postgres.PGUSER}}",
+          "description": "Postgres user.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__PASSWORD": {
+          "defaultValue": "${{Postgres.POSTGRES_PASSWORD}}",
+          "description": "Postgres password.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__BACKEND": {
+          "defaultValue": "s3",
+          "description": "Uploaded icons, backgrounds and reports go to the Railway Bucket (server and worker share it).",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__ENDPOINT": {
+          "defaultValue": "${{Bucket.ENDPOINT}}",
+          "description": "Bucket endpoint.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__REGION": {
+          "defaultValue": "${{Bucket.REGION}}",
+          "description": "Bucket region.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__BUCKET_NAME": {
+          "defaultValue": "${{Bucket.BUCKET}}",
+          "description": "Bucket name.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__ACCESS_KEY": {
+          "defaultValue": "${{Bucket.ACCESS_KEY_ID}}",
+          "description": "Bucket access key.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__SECRET_KEY": {
+          "defaultValue": "${{Bucket.SECRET_ACCESS_KEY}}",
+          "description": "Bucket secret key.",
+          "required": false
+        },
+        "AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS": {
+          "defaultValue": "100.64.0.0/10,127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fd00::/8,::1/128",
+          "description": "Proxies whose X-Forwarded-For is trusted (Railway's edge), so events and policies see real client IPs.",
+          "required": false
+        },
+        "AUTHENTIK_ERROR_REPORTING__ENABLED": {
+          "defaultValue": "false",
+          "description": "Send error reports to authentik's Sentry.",
+          "required": false
+        },
+        "AUTHENTIK_DISABLE_STARTUP_ANALYTICS": {
+          "defaultValue": "true",
+          "description": "Skip the anonymous startup analytics ping.",
+          "required": false
+        },
+        "AUTHENTIK_LOG_LEVEL": {
+          "defaultValue": "info",
+          "description": "Log level (debug, info, warning, error).",
+          "required": false
+        },
+        "AUTHENTIK_WEB__WORKERS": {
+          "defaultValue": "2",
+          "description": "Web worker processes.",
+          "required": false
+        },
+        "AUTHENTIK_WEB__THREADS": {
+          "defaultValue": "4",
+          "description": "Threads per web worker.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__HOST": {
+          "defaultValue": "",
+          "description": "Optional SMTP host for recovery and invitation e-mails (SMTP needs Railway Pro).",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__PORT": {
+          "defaultValue": "587",
+          "description": "SMTP port.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__USERNAME": {
+          "defaultValue": "",
+          "description": "SMTP user.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__PASSWORD": {
+          "defaultValue": "",
+          "description": "SMTP password.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__USE_TLS": {
+          "defaultValue": "true",
+          "description": "STARTTLS.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__FROM": {
+          "defaultValue": "authentik@example.com",
+          "description": "Sender address.",
+          "required": false
+        }
+      }
+    },
+    "authentik Worker": {
+      "icon": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/authentik.svg",
+      "source": {
+        "image": "ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7"
+      },
+      "startCommand": "/bin/bash -c 'P=\"${AUTHENTIK_BOOTSTRAP_PASSWORD:-}\"; if [ ${#P} -lt 12 ] || [ ${#P} -gt 128 ]; then echo \"ak-start: WARNING AUTHENTIK_BOOTSTRAP_PASSWORD must be 12-128 characters (got ${#P}). akadmin gets a password derived from AUTHENTIK_SECRET_KEY instead, so the setup flow is never open. Fix: set a real password and redeploy both services, or reset it with: ak create_recovery_key 1 akadmin\"; export AUTHENTIK_BOOTSTRAP_PASSWORD=\"$(printf %s \"${AUTHENTIK_SECRET_KEY:-}-bootstrap\" | sha256sum | cut -c1-40)\"; fi; unset P; case \"${PORT:-}\" in \"\"|*[!0-9]*) export PORT=9000 ;; esac; export AUTHENTIK_LISTEN__HTTP=\"[::]:${PORT}\"; echo \"ak-start: worker on [::]:${PORT}\"; exec dumb-init -- ak worker' ak-worker",
+      "healthcheckPath": "/-/health/ready/",
+      "healthcheckTimeout": 900,
+      "restartPolicyType": "ALWAYS",
+      "publicDomain": false,
+      "targetPort": null,
+      "tcpProxy": null,
+      "variables": {
+        "PORT": {
+          "defaultValue": "9000",
+          "description": "HTTP port (also the healthcheck port).",
+          "required": false
+        },
+        "AUTHENTIK_SECRET_KEY": {
+          "defaultValue": "${{authentik.AUTHENTIK_SECRET_KEY}}",
+          "description": "Signing key, taken from the authentik service.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_PASSWORD": {
+          "defaultValue": "${{authentik.AUTHENTIK_BOOTSTRAP_PASSWORD}}",
+          "description": "akadmin password, taken from the authentik service.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_EMAIL": {
+          "defaultValue": "${{authentik.AUTHENTIK_BOOTSTRAP_EMAIL}}",
+          "description": "akadmin e-mail, taken from the authentik service.",
+          "required": false
+        },
+        "AUTHENTIK_BOOTSTRAP_TOKEN": {
+          "defaultValue": "${{authentik.AUTHENTIK_BOOTSTRAP_TOKEN}}",
+          "description": "akadmin API token, taken from the authentik service.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__HOST": {
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Postgres host (private network).",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__PORT": {
+          "defaultValue": "5432",
+          "description": "Postgres port.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__NAME": {
+          "defaultValue": "${{Postgres.PGDATABASE}}",
+          "description": "Postgres database.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__USER": {
+          "defaultValue": "${{Postgres.PGUSER}}",
+          "description": "Postgres user.",
+          "required": false
+        },
+        "AUTHENTIK_POSTGRESQL__PASSWORD": {
+          "defaultValue": "${{Postgres.POSTGRES_PASSWORD}}",
+          "description": "Postgres password.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__BACKEND": {
+          "defaultValue": "s3",
+          "description": "Uploaded icons, backgrounds and reports go to the Railway Bucket (server and worker share it).",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__ENDPOINT": {
+          "defaultValue": "${{Bucket.ENDPOINT}}",
+          "description": "Bucket endpoint.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__REGION": {
+          "defaultValue": "${{Bucket.REGION}}",
+          "description": "Bucket region.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__BUCKET_NAME": {
+          "defaultValue": "${{Bucket.BUCKET}}",
+          "description": "Bucket name.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__ACCESS_KEY": {
+          "defaultValue": "${{Bucket.ACCESS_KEY_ID}}",
+          "description": "Bucket access key.",
+          "required": false
+        },
+        "AUTHENTIK_STORAGE__S3__SECRET_KEY": {
+          "defaultValue": "${{Bucket.SECRET_ACCESS_KEY}}",
+          "description": "Bucket secret key.",
+          "required": false
+        },
+        "AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS": {
+          "defaultValue": "100.64.0.0/10,127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fd00::/8,::1/128",
+          "description": "Proxies whose X-Forwarded-For is trusted (Railway's edge), so events and policies see real client IPs.",
+          "required": false
+        },
+        "AUTHENTIK_ERROR_REPORTING__ENABLED": {
+          "defaultValue": "false",
+          "description": "Send error reports to authentik's Sentry.",
+          "required": false
+        },
+        "AUTHENTIK_DISABLE_STARTUP_ANALYTICS": {
+          "defaultValue": "true",
+          "description": "Skip the anonymous startup analytics ping.",
+          "required": false
+        },
+        "AUTHENTIK_LOG_LEVEL": {
+          "defaultValue": "info",
+          "description": "Log level (debug, info, warning, error).",
+          "required": false
+        },
+        "AUTHENTIK_WORKER__PROCESSES": {
+          "defaultValue": "1",
+          "description": "Background task processes (raise for many LDAP/SCIM syncs).",
+          "required": false
+        },
+        "AUTHENTIK_WORKER__THREADS": {
+          "defaultValue": "2",
+          "description": "Threads per task process.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__HOST": {
+          "defaultValue": "",
+          "description": "Optional SMTP host for recovery and invitation e-mails (SMTP needs Railway Pro).",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__PORT": {
+          "defaultValue": "587",
+          "description": "SMTP port.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__USERNAME": {
+          "defaultValue": "",
+          "description": "SMTP user.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__PASSWORD": {
+          "defaultValue": "",
+          "description": "SMTP password.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__USE_TLS": {
+          "defaultValue": "true",
+          "description": "STARTTLS.",
+          "required": false
+        },
+        "AUTHENTIK_EMAIL__FROM": {
+          "defaultValue": "authentik@example.com",
+          "description": "Sender address.",
+          "required": false
+        }
+      }
+    },
+    "Postgres": {
+      "icon": "https://devicons.railway.app/i/postgresql.svg",
+      "source": {
+        "image": "ghcr.io/railwayapp-templates/postgres-ssl:18.6@sha256:4fc833b43d2aaf6ecc9b18615f5533602b723a32d0e2efe2dae8ca0f7217c863"
+      },
+      "startCommand": null,
+      "preDeployCommand": null,
+      "healthcheckPath": null,
+      "healthcheckTimeout": null,
+      "restartPolicyType": "ON_FAILURE",
+      "restartPolicyMaxRetries": 10,
+      "numReplicas": 1,
+      "cronSchedule": null,
+      "publicDomain": false,
+      "targetPort": null,
+      "tcpProxy": null,
+      "volume": {
+        "mountPath": "/var/lib/postgresql/data"
+      },
+      "variables": {
+        "PGDATA": {
+          "defaultValue": "/var/lib/postgresql/data/pgdata",
+          "description": "Location where the database will be initialized",
+          "required": false
+        },
+        "PGHOST": {
+          "defaultValue": "${{RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Railway Private Domain Name.",
+          "required": false
+        },
+        "PGPORT": {
+          "defaultValue": "5432",
+          "description": "Port to connect to Postgres.",
+          "required": false
+        },
+        "PGUSER": {
+          "defaultValue": "${{ POSTGRES_USER }}",
+          "description": "Required variable for Data panel",
+          "required": false
+        },
+        "PGDATABASE": {
+          "defaultValue": "${{POSTGRES_DB}}",
+          "description": "Required variable for the data panel.",
+          "required": false
+        },
+        "PGPASSWORD": {
+          "defaultValue": "${{POSTGRES_PASSWORD}}",
+          "description": "Required variable for Data panel",
+          "required": false
+        },
+        "POSTGRES_DB": {
+          "defaultValue": "railway",
+          "description": "Default database created when image is started.",
+          "required": false
+        },
+        "DATABASE_URL": {
+          "defaultValue": "postgresql://${{PGUSER}}:${{POSTGRES_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/${{PGDATABASE}}",
+          "description": "Private connection URL (authentik uses the parts).",
+          "required": false
+        },
+        "POSTGRES_USER": {
+          "defaultValue": "postgres",
+          "description": "User to connect to Postgres DB",
+          "required": false
+        },
+        "SSL_CERT_DAYS": {
+          "defaultValue": "820",
+          "description": "SSL certificate expiry in days.",
+          "required": false
+        },
+        "POSTGRES_PASSWORD": {
+          "defaultValue": "${{ secret(32, \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ\") }}",
+          "description": "Password to connect to DB",
+          "required": false
+        },
+        "RAILWAY_DEPLOYMENT_DRAINING_SECONDS": {
+          "defaultValue": "60",
+          "description": "Allow Postgres to cleanly shut down",
+          "required": false
+        }
+      }
+    }
+  },
+  "buckets": [
+    "Bucket"
+  ]
+}
